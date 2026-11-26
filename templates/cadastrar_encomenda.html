@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Cadastrar Encomenda - O brownie Mania{% endblock %}
@@ -12,8 +13,9 @@
         Registre uma nova encomenda.
     </p>
 
-
     <form method="POST">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <div class="mb-3">
 
@@ -21,7 +23,7 @@
                 Nome do cliente
             </label>
 
-            <select name="nome"
+            <select name="usuario_id"
                     class="form-select"
                     required>
 
@@ -31,7 +33,7 @@
 
                 {% for usuario in usuarios %}
 
-                    <option value="{{ usuario['nome'] }}">
+                    <option value="{{ usuario['id'] }}">
                         {{ usuario['nome'] }}
                     </option>
 

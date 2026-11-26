@@ -10,3 +10,7 @@ __pycache__/
 
 # Variáveis de ambiente sensíveis (senhas, chaves)
 .env
+
+# Arquivos temporários
+*.log
+.DS_Store

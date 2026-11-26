@@ -1,19 +1,35 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+
+import os
 from functools import wraps
 
+from dotenv import load_dotenv
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from db import execute_insert, execute_one, execute_query
+
+
+# ==============================================================================
+# CONFIGURAÇÃO
+# ==============================================================================
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
 app = Flask(__name__)
-app.secret_key = "chave_o_brownie_mania"
+app.secret_key = os.getenv("SECRET_KEY", "chave_temporaria_brownie_mania")
+
+CSRFProtect(app)
 
 
-usuarios = []
-sugestoes = []
-encomendas = []
-
+# ==============================================================================
+# AUTENTICAÇÃO
+# ==============================================================================
 
 def login_obrigatorio(funcao):
     @wraps(funcao)
     def verificar_login(*args, **kwargs):
-
         if "usuario_id" not in session:
             flash("Faça login para acessar esta página.", "warning")
             return redirect(url_for("login"))
@@ -23,6 +39,9 @@ def login_obrigatorio(funcao):
     return verificar_login
 
 
+# ==============================================================================
+# PÁGINAS PRINCIPAIS
+# ==============================================================================
 
 @app.route("/")
 @login_obrigatorio
@@ -30,169 +49,167 @@ def index():
     return render_template("index.html")
 
 
-
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    if "usuario_id" in session:
+        return redirect(url_for("index"))
 
     if request.method == "POST":
-
-        email = request.form.get("email", "").strip()
+        email = request.form.get("email", "").strip().lower()
         senha = request.form.get("senha", "")
 
         if not email or not senha:
             flash("Preencha o e-mail e a senha.", "danger")
             return render_template("login.html")
 
-        for usuario in usuarios:
+        usuario = execute_one(
+            """
+            SELECT id_usuario AS id, nome, email, senha
+            FROM usuarios
+            WHERE email = %s
+            """,
+            (email,)
+        )
 
-            if usuario["email"] == email and usuario["senha"] == senha:
+        if usuario and check_password_hash(usuario["senha"], senha):
+            session.clear()
+            session["usuario_id"] = usuario["id"]
+            session["usuario_nome"] = usuario["nome"]
 
-                session["usuario_id"] = usuario["id"]
-                session["usuario_nome"] = usuario["nome"]
-
-                return redirect(url_for("index"))
+            return redirect(url_for("index"))
 
         flash("E-mail ou senha inválidos.", "danger")
 
     return render_template("login.html")
 
 
-
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
-
     session.clear()
+    flash("Você saiu do sistema.", "success")
 
     return redirect(url_for("login"))
 
 
+# ==============================================================================
+# CLIENTES
+# ==============================================================================
 
 @app.route("/cadastrar", methods=["GET", "POST"])
 def cadastrar():
     if request.method == "POST":
-
-        nome = request.form["nome"]
-        telefone = request.form["telefone"]
-        data_nascimento = request.form["data_nascimento"]
-        logradouro = request.form["logradouro"]
-        bairro = request.form["bairro"]
-        complemento = request.form["complemento"]
-        numero = request.form["numero"]
-        cep = request.form["cep"]
-        cidade = request.form["cidade"]
-        estado = request.form["estado"]
-        email = request.form["email"]
-        senha = request.form["senha"]
-        confirmar_senha = request.form["confirmar_senha"]
+        nome = request.form.get("nome", "").strip()
+        telefone = request.form.get("telefone", "").strip()
+        data_nascimento = request.form.get("data_nascimento") or None
+        logradouro = request.form.get("logradouro", "").strip()
+        bairro = request.form.get("bairro", "").strip()
+        complemento = request.form.get("complemento", "").strip() or None
+        numero = request.form.get("numero", "").strip()
+        cep = request.form.get("cep", "").strip()
+        cidade = request.form.get("cidade", "").strip()
+        estado = request.form.get("estado", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        senha = request.form.get("senha", "")
+        confirmar_senha = request.form.get("confirmar_senha", "")
 
         if senha != confirmar_senha:
             flash("As senhas não coincidem.", "danger")
             return redirect(url_for("cadastrar"))
 
-        for usuario in usuarios:
-            if usuario["email"] == email:
-                flash("Este e-mail já está cadastrado.", "danger")
-                return redirect(url_for("cadastrar"))
+        existente = execute_one(
+            "SELECT id_usuario FROM usuarios WHERE email = %s",
+            (email,)
+        )
 
-        usuario = {
-            "id": len(usuarios) + 1,
-            "nome": nome,
-            "telefone": telefone,
-            "data_nascimento": data_nascimento,
-            "logradouro": logradouro,
-            "bairro": bairro,
-            "complemento": complemento,
-            "numero": numero,
-            "cep": cep,
-            "cidade": cidade,
-            "estado": estado,
-            "email": email,
-            "senha": senha
-        }
+        if existente:
+            flash("Este e-mail já está cadastrado.", "danger")
+            return redirect(url_for("cadastrar"))
 
-        usuarios.append(usuario)
+        senha_hash = generate_password_hash(senha)
+
+        execute_insert(
+            """
+            INSERT INTO usuarios (
+                nome, telefone, data_nascimento, logradouro,
+                bairro, complemento, numero, cep, cidade,
+                estado, email, senha
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                nome, telefone, data_nascimento, logradouro,
+                bairro, complemento, numero, cep, cidade,
+                estado, email, senha_hash
+            )
+        )
 
         flash("Cliente cadastrado com sucesso!", "success")
         return redirect(url_for("login"))
 
-    return render_template("cadastro.html")
+    return render_template("cadastrar.html")
 
 
 @app.route("/listagem")
 @login_obrigatorio
 def listagem():
-
-    return render_template(
-        "listagem.html",
-        usuarios=usuarios
+    usuarios = execute_query(
+        """
+        SELECT
+            id_usuario AS id,
+            nome,
+            email
+        FROM usuarios
+        ORDER BY nome
+        """
     )
 
+    return render_template("listagem.html", usuarios=usuarios)
+
+
+# ==============================================================================
+# SUGESTÕES
+# ==============================================================================
 
 @app.route("/cadastrar_sugestao", methods=["GET", "POST"])
 @login_obrigatorio
 def cadastrar_sugestao():
+    usuarios = execute_query(
+        "SELECT id_usuario AS id, nome FROM usuarios ORDER BY nome"
+    )
 
     if request.method == "POST":
-
-        nome = request.form.get("nome", "").strip()
+        usuario_id = request.form.get("usuario_id", type=int)
         sugestao = request.form.get("sugestao", "").strip()
 
-
-        if not nome or not sugestao:
-
+        if not usuario_id or not sugestao:
             flash("Preencha todos os campos.", "danger")
-
             return render_template(
                 "cadastrar_sugestao.html",
                 usuarios=usuarios
             )
 
+        cliente = execute_one(
+            "SELECT id_usuario FROM usuarios WHERE id_usuario = %s",
+            (usuario_id,)
+        )
 
-        # Verifica se o cliente está cadastrado
-        cliente_existe = False
-
-        for usuario in usuarios:
-
-            if usuario["nome"] == nome:
-                cliente_existe = True
-                break
-
-
-        if not cliente_existe:
-
-            flash(
-                "O cliente informado não possui cadastro.",
-                "danger"
-            )
-
+        if not cliente:
+            flash("O cliente informado não possui cadastro.", "danger")
             return render_template(
                 "cadastrar_sugestao.html",
                 usuarios=usuarios
             )
 
-
-        nova_sugestao = {
-
-            "id": len(sugestoes) + 1,
-
-            "nome": nome,
-
-            "sugestao": sugestao
-
-        }
-
-
-        sugestoes.append(nova_sugestao)
-
-        flash(
-            "Sugestão cadastrada com sucesso!",
-            "success"
+        execute_insert(
+            """
+            INSERT INTO sugestoes (usuario_id, sugestao)
+            VALUES (%s, %s)
+            """,
+            (usuario_id, sugestao)
         )
 
-        return redirect(
-            url_for("listar_sugestao")
-        )
-
+        flash("Sugestão cadastrada com sucesso!", "success")
+        return redirect(url_for("listar_sugestao"))
 
     return render_template(
         "cadastrar_sugestao.html",
@@ -203,6 +220,18 @@ def cadastrar_sugestao():
 @app.route("/listar_sugestao")
 @login_obrigatorio
 def listar_sugestao():
+    sugestoes = execute_query(
+        """
+        SELECT
+            s.id_sugestao AS id,
+            u.nome,
+            s.sugestao
+        FROM sugestoes s
+        INNER JOIN usuarios u
+            ON s.usuario_id = u.id_usuario
+        ORDER BY s.id_sugestao DESC
+        """
+    )
 
     return render_template(
         "listar_sugestao.html",
@@ -210,86 +239,74 @@ def listar_sugestao():
     )
 
 
+# ==============================================================================
+# ENCOMENDAS
+# ==============================================================================
+
 @app.route("/cadastrar_encomenda", methods=["GET", "POST"])
 @login_obrigatorio
 def cadastrar_encomenda():
+    usuarios = execute_query(
+        "SELECT id_usuario AS id, nome FROM usuarios ORDER BY nome"
+    )
 
     if request.method == "POST":
-
-        nome = request.form.get("nome", "").strip()
+        usuario_id = request.form.get("usuario_id", type=int)
         produto = request.form.get("produto", "").strip()
         data_entrega = request.form.get("data_entrega", "").strip()
 
-
-        if not nome or not produto or not data_entrega:
-
-            flash(
-                "Preencha todos os campos.",
-                "danger"
-            )
-
+        if not usuario_id or not produto or not data_entrega:
+            flash("Preencha todos os campos.", "danger")
             return render_template(
                 "cadastrar_encomenda.html",
                 usuarios=usuarios
             )
 
+        cliente = execute_one(
+            "SELECT id_usuario FROM usuarios WHERE id_usuario = %s",
+            (usuario_id,)
+        )
 
-        # Verifica se o cliente está cadastrado
-        cliente_existe = False
-
-        for usuario in usuarios:
-
-            if usuario["nome"] == nome:
-                cliente_existe = True
-                break
-
-
-        if not cliente_existe:
-
-            flash(
-                "O cliente informado não possui cadastro.",
-                "danger"
-            )
-
+        if not cliente:
+            flash("O cliente informado não possui cadastro.", "danger")
             return render_template(
                 "cadastrar_encomenda.html",
                 usuarios=usuarios
             )
 
-
-        nova_encomenda = {
-
-            "id": len(encomendas) + 1,
-
-            "nome": nome,
-
-            "produto": produto,
-
-            "data_entrega": data_entrega
-
-        }
-
-
-        encomendas.append(nova_encomenda)
-
-        flash(
-            "Encomenda cadastrada com sucesso!",
-            "success"
+        execute_insert(
+            """
+            INSERT INTO encomendas (usuario_id, produto, data_entrega)
+            VALUES (%s, %s, %s)
+            """,
+            (usuario_id, produto, data_entrega)
         )
 
-        return redirect(
-            url_for("listar_encomenda")
-        )
-
+        flash("Encomenda cadastrada com sucesso!", "success")
+        return redirect(url_for("listar_encomenda"))
 
     return render_template(
         "cadastrar_encomenda.html",
         usuarios=usuarios
     )
 
+
 @app.route("/listar_encomenda")
 @login_obrigatorio
 def listar_encomenda():
+    encomendas = execute_query(
+        """
+        SELECT
+            e.id_encomenda AS id,
+            u.nome,
+            e.produto,
+            e.data_entrega
+        FROM encomendas e
+        INNER JOIN usuarios u
+            ON e.usuario_id = u.id_usuario
+        ORDER BY e.id_encomenda DESC
+        """
+    )
 
     return render_template(
         "listar_encomenda.html",
@@ -297,7 +314,9 @@ def listar_encomenda():
     )
 
 
+# ==============================================================================
+# EXECUÇÃO
+# ==============================================================================
 
 if __name__ == "__main__":
-
     app.run(debug=True)
