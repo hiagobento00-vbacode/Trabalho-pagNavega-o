@@ -1,0 +1,35 @@
+
+{% extends "base.html" %}
+
+{% block title %}Erro interno - O brownie Mania{% endblock %}
+
+{% block content %}
+
+<div class="hero text-center">
+
+    <div class="hero-cookie" style="font-size: 70px;">
+        🍪
+    </div>
+
+    <h1 style="font-size: 80px; margin-bottom: 10px;">
+        <span>500</span>
+    </h1>
+
+    <h2>Ops! Algo deu errado.</h2>
+
+    <p class="lead">
+        Parece que tivemos um problema na cozinha!
+    </p>
+
+    <p>
+        O servidor encontrou um erro inesperado ao processar sua solicitação.
+        Tente novamente em alguns instantes.
+    </p>
+
+    <a href="{{ url_for('index') }}" class="btn btn-brownie mt-3">
+        Voltar para o início
+    </a>
+
+</div>
+
+{% endblock %}
