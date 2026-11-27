@@ -1,0 +1,32 @@
+
+{% extends "base.html" %}
+
+{% block title %}Página não encontrada - O brownie Mania{% endblock %}
+
+{% block content %}
+
+<div class="hero text-center">
+
+    <div class="hero-cookie" style="font-size: 70px;">
+        🍪
+    </div>
+
+    <h1 style="font-size: 80px; margin-bottom: 10px;">
+        <span>404</span>
+    </h1>
+
+    <h2>Página não encontrada!</h2>
+
+    
+
+    <p>
+        A página que você está procurando não existe ou foi removida.
+    </p>
+
+    <a href="{{ url_for('index') }}" class="btn btn-brownie mt-3">
+        Voltar para o início
+    </a>
+
+</div>
+
+{% endblock %}

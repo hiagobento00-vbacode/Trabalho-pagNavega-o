@@ -613,6 +613,10 @@ def remover_encomenda(id):
     return redirect(url_for("listar_encomenda"))
 
 
+@app.errorhandler(404)
+def pagina_nao_encontrada(erro):
+    return render_template("404.html"), 404
+
 # ==============================================================================
 # EXECUÇÃO
 # ==============================================================================
