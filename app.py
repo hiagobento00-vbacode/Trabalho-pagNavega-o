@@ -40,13 +40,48 @@ def login_obrigatorio(funcao):
 
 
 # ==============================================================================
+# BUSCAR CLIENTE PELO NOME
+# ==============================================================================
+
+def buscar_cliente_por_nome(nome):
+    return execute_query(
+        """
+        SELECT id_usuario, nome
+        FROM usuarios
+        WHERE LOWER(TRIM(nome)) = LOWER(TRIM(%s))
+        """,
+        (nome,)
+    )
+
+
+# ==============================================================================
 # PÁGINAS PRINCIPAIS
 # ==============================================================================
+
 
 @app.route("/")
 @login_obrigatorio
 def index():
-    return render_template("index.html")
+
+    total_usuarios = execute_one(
+        "SELECT COUNT(*) AS total FROM usuarios"
+    )["total"]
+
+    total_sugestoes = execute_one(
+        "SELECT COUNT(*) AS total FROM sugestoes"
+    )["total"]
+
+    total_encomendas = execute_one(
+        "SELECT COUNT(*) AS total FROM encomendas"
+    )["total"]
+
+    return render_template(
+        "index.html",
+        total_usuarios=total_usuarios,
+        total_sugestoes=total_sugestoes,
+        total_encomendas=total_encomendas
+    )
+
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -166,6 +201,100 @@ def listagem():
     return render_template("listagem.html", usuarios=usuarios)
 
 
+# EDITAR CLIENTE
+
+@app.route("/editar_usuario/<int:id>", methods=["GET", "POST"])
+@login_obrigatorio
+def editar_usuario(id):
+    usuario = execute_one(
+        """
+        SELECT id_usuario AS id, nome, email
+        FROM usuarios
+        WHERE id_usuario = %s
+        """,
+        (id,)
+    )
+
+    if not usuario:
+        flash("Cliente não encontrado.", "danger")
+        return redirect(url_for("listagem"))
+
+    if request.method == "POST":
+        nome = request.form.get("nome", "").strip()
+        email = request.form.get("email", "").strip().lower()
+
+        if not nome or not email:
+            flash("Preencha todos os campos.", "danger")
+            return render_template("editar_usuario.html", usuario=usuario)
+
+        existente = execute_one(
+            """
+            SELECT id_usuario
+            FROM usuarios
+            WHERE email = %s AND id_usuario != %s
+            """,
+            (email, id)
+        )
+
+        if existente:
+            flash("Este e-mail já está sendo utilizado.", "danger")
+            return render_template("editar_usuario.html", usuario=usuario)
+
+        execute_query(
+            """
+            UPDATE usuarios
+            SET nome = %s, email = %s
+            WHERE id_usuario = %s
+            """,
+            (nome, email, id)
+        )
+
+        flash("Cliente atualizado com sucesso!", "success")
+        return redirect(url_for("listagem"))
+
+    return render_template("editar_usuario.html", usuario=usuario)
+
+
+# REMOVER CLIENTE
+
+@app.route("/remover_usuario/<int:id>", methods=["POST"])
+@login_obrigatorio
+def remover_usuario(id):
+    usuario = execute_one(
+        "SELECT id_usuario FROM usuarios WHERE id_usuario = %s",
+        (id,)
+    )
+
+    if not usuario:
+        flash("Cliente não encontrado.", "danger")
+        return redirect(url_for("listagem"))
+
+    sugestoes = execute_one(
+        "SELECT id_sugestao FROM sugestoes WHERE usuario_id = %s LIMIT 1",
+        (id,)
+    )
+
+    encomendas = execute_one(
+        "SELECT id_encomenda FROM encomendas WHERE usuario_id = %s LIMIT 1",
+        (id,)
+    )
+
+    if sugestoes or encomendas:
+        flash(
+            "Não é possível remover este cliente, pois ele possui sugestões ou encomendas cadastradas.",
+            "warning"
+        )
+        return redirect(url_for("listagem"))
+
+    execute_query(
+        "DELETE FROM usuarios WHERE id_usuario = %s",
+        (id,)
+    )
+
+    flash("Cliente removido com sucesso!", "success")
+    return redirect(url_for("listagem"))
+
+
 # ==============================================================================
 # SUGESTÕES
 # ==============================================================================
@@ -173,32 +302,25 @@ def listagem():
 @app.route("/cadastrar_sugestao", methods=["GET", "POST"])
 @login_obrigatorio
 def cadastrar_sugestao():
-    usuarios = execute_query(
-        "SELECT id_usuario AS id, nome FROM usuarios ORDER BY nome"
-    )
-
     if request.method == "POST":
-        usuario_id = request.form.get("usuario_id", type=int)
+        nome_cliente = request.form.get("nome_cliente", "").strip()
         sugestao = request.form.get("sugestao", "").strip()
 
-        if not usuario_id or not sugestao:
+        if not nome_cliente or not sugestao:
             flash("Preencha todos os campos.", "danger")
-            return render_template(
-                "cadastrar_sugestao.html",
-                usuarios=usuarios
-            )
+            return render_template("cadastrar_sugestao.html")
 
-        cliente = execute_one(
-            "SELECT id_usuario FROM usuarios WHERE id_usuario = %s",
-            (usuario_id,)
-        )
+        clientes = buscar_cliente_por_nome(nome_cliente)
 
-        if not cliente:
-            flash("O cliente informado não possui cadastro.", "danger")
-            return render_template(
-                "cadastrar_sugestao.html",
-                usuarios=usuarios
-            )
+        if len(clientes) == 0:
+            flash("Não existe cliente cadastrado com esse nome.", "danger")
+            return render_template("cadastrar_sugestao.html")
+
+        if len(clientes) > 1:
+            flash("Existe mais de um cliente com esse nome. Informe um nome que identifique o cliente.", "warning")
+            return render_template("cadastrar_sugestao.html")
+
+        usuario_id = clientes[0]["id_usuario"]
 
         execute_insert(
             """
@@ -211,10 +333,7 @@ def cadastrar_sugestao():
         flash("Sugestão cadastrada com sucesso!", "success")
         return redirect(url_for("listar_sugestao"))
 
-    return render_template(
-        "cadastrar_sugestao.html",
-        usuarios=usuarios
-    )
+    return render_template("cadastrar_sugestao.html")
 
 
 @app.route("/listar_sugestao")
@@ -239,6 +358,100 @@ def listar_sugestao():
     )
 
 
+# EDITAR SUGESTÃO
+
+@app.route("/editar_sugestao/<int:id>", methods=["GET", "POST"])
+@login_obrigatorio
+def editar_sugestao(id):
+    sugestao = execute_one(
+        """
+        SELECT
+            s.id_sugestao AS id,
+            s.usuario_id,
+            s.sugestao,
+            u.nome
+        FROM sugestoes s
+        INNER JOIN usuarios u
+            ON s.usuario_id = u.id_usuario
+        WHERE s.id_sugestao = %s
+        """,
+        (id,)
+    )
+
+    if not sugestao:
+        flash("Sugestão não encontrada.", "danger")
+        return redirect(url_for("listar_sugestao"))
+
+    if request.method == "POST":
+        nome_cliente = request.form.get("nome_cliente", "").strip()
+        texto = request.form.get("sugestao", "").strip()
+
+        if not nome_cliente or not texto:
+            flash("Preencha todos os campos.", "danger")
+            return render_template(
+                "editar_sugestao.html",
+                sugestao=sugestao
+            )
+
+        clientes = buscar_cliente_por_nome(nome_cliente)
+
+        if len(clientes) == 0:
+            flash("Não existe cliente cadastrado com esse nome.", "danger")
+            return render_template(
+                "editar_sugestao.html",
+                sugestao=sugestao
+            )
+
+        if len(clientes) > 1:
+            flash("Existe mais de um cliente com esse nome. Informe um nome que identifique o cliente.", "warning")
+            return render_template(
+                "editar_sugestao.html",
+                sugestao=sugestao
+            )
+
+        usuario_id = clientes[0]["id_usuario"]
+
+        execute_query(
+            """
+            UPDATE sugestoes
+            SET usuario_id = %s, sugestao = %s
+            WHERE id_sugestao = %s
+            """,
+            (usuario_id, texto, id)
+        )
+
+        flash("Sugestão atualizada com sucesso!", "success")
+        return redirect(url_for("listar_sugestao"))
+
+    return render_template(
+        "editar_sugestao.html",
+        sugestao=sugestao
+    )
+
+
+# REMOVER SUGESTÃO
+
+@app.route("/remover_sugestao/<int:id>", methods=["POST"])
+@login_obrigatorio
+def remover_sugestao(id):
+    sugestao = execute_one(
+        "SELECT id_sugestao FROM sugestoes WHERE id_sugestao = %s",
+        (id,)
+    )
+
+    if not sugestao:
+        flash("Sugestão não encontrada.", "danger")
+        return redirect(url_for("listar_sugestao"))
+
+    execute_query(
+        "DELETE FROM sugestoes WHERE id_sugestao = %s",
+        (id,)
+    )
+
+    flash("Sugestão removida com sucesso!", "success")
+    return redirect(url_for("listar_sugestao"))
+
+
 # ==============================================================================
 # ENCOMENDAS
 # ==============================================================================
@@ -246,33 +459,26 @@ def listar_sugestao():
 @app.route("/cadastrar_encomenda", methods=["GET", "POST"])
 @login_obrigatorio
 def cadastrar_encomenda():
-    usuarios = execute_query(
-        "SELECT id_usuario AS id, nome FROM usuarios ORDER BY nome"
-    )
-
     if request.method == "POST":
-        usuario_id = request.form.get("usuario_id", type=int)
+        nome_cliente = request.form.get("nome_cliente", "").strip()
         produto = request.form.get("produto", "").strip()
         data_entrega = request.form.get("data_entrega", "").strip()
 
-        if not usuario_id or not produto or not data_entrega:
+        if not nome_cliente or not produto or not data_entrega:
             flash("Preencha todos os campos.", "danger")
-            return render_template(
-                "cadastrar_encomenda.html",
-                usuarios=usuarios
-            )
+            return render_template("cadastrar_encomenda.html")
 
-        cliente = execute_one(
-            "SELECT id_usuario FROM usuarios WHERE id_usuario = %s",
-            (usuario_id,)
-        )
+        clientes = buscar_cliente_por_nome(nome_cliente)
 
-        if not cliente:
-            flash("O cliente informado não possui cadastro.", "danger")
-            return render_template(
-                "cadastrar_encomenda.html",
-                usuarios=usuarios
-            )
+        if len(clientes) == 0:
+            flash("Não existe cliente cadastrado com esse nome.", "danger")
+            return render_template("cadastrar_encomenda.html")
+
+        if len(clientes) > 1:
+            flash("Existe mais de um cliente com esse nome. Informe um nome que identifique o cliente.", "warning")
+            return render_template("cadastrar_encomenda.html")
+
+        usuario_id = clientes[0]["id_usuario"]
 
         execute_insert(
             """
@@ -285,10 +491,7 @@ def cadastrar_encomenda():
         flash("Encomenda cadastrada com sucesso!", "success")
         return redirect(url_for("listar_encomenda"))
 
-    return render_template(
-        "cadastrar_encomenda.html",
-        usuarios=usuarios
-    )
+    return render_template("cadastrar_encomenda.html")
 
 
 @app.route("/listar_encomenda")
@@ -312,6 +515,102 @@ def listar_encomenda():
         "listar_encomenda.html",
         encomendas=encomendas
     )
+
+
+# EDITAR ENCOMENDA
+
+@app.route("/editar_encomenda/<int:id>", methods=["GET", "POST"])
+@login_obrigatorio
+def editar_encomenda(id):
+    encomenda = execute_one(
+        """
+        SELECT
+            e.id_encomenda AS id,
+            e.usuario_id,
+            e.produto,
+            e.data_entrega,
+            u.nome
+        FROM encomendas e
+        INNER JOIN usuarios u
+            ON e.usuario_id = u.id_usuario
+        WHERE e.id_encomenda = %s
+        """,
+        (id,)
+    )
+
+    if not encomenda:
+        flash("Encomenda não encontrada.", "danger")
+        return redirect(url_for("listar_encomenda"))
+
+    if request.method == "POST":
+        nome_cliente = request.form.get("nome_cliente", "").strip()
+        produto = request.form.get("produto", "").strip()
+        data_entrega = request.form.get("data_entrega", "").strip()
+
+        if not nome_cliente or not produto or not data_entrega:
+            flash("Preencha todos os campos.", "danger")
+            return render_template(
+                "editar_encomenda.html",
+                encomenda=encomenda
+            )
+
+        clientes = buscar_cliente_por_nome(nome_cliente)
+
+        if len(clientes) == 0:
+            flash("Não existe cliente cadastrado com esse nome.", "danger")
+            return render_template(
+                "editar_encomenda.html",
+                encomenda=encomenda
+            )
+
+        if len(clientes) > 1:
+            flash("Existe mais de um cliente com esse nome. Informe um nome que identifique o cliente.", "warning")
+            return render_template(
+                "editar_encomenda.html",
+                encomenda=encomenda
+            )
+
+        usuario_id = clientes[0]["id_usuario"]
+
+        execute_query(
+            """
+            UPDATE encomendas
+            SET usuario_id = %s, produto = %s, data_entrega = %s
+            WHERE id_encomenda = %s
+            """,
+            (usuario_id, produto, data_entrega, id)
+        )
+
+        flash("Encomenda atualizada com sucesso!", "success")
+        return redirect(url_for("listar_encomenda"))
+
+    return render_template(
+        "editar_encomenda.html",
+        encomenda=encomenda
+    )
+
+
+# REMOVER ENCOMENDA
+
+@app.route("/remover_encomenda/<int:id>", methods=["POST"])
+@login_obrigatorio
+def remover_encomenda(id):
+    encomenda = execute_one(
+        "SELECT id_encomenda FROM encomendas WHERE id_encomenda = %s",
+        (id,)
+    )
+
+    if not encomenda:
+        flash("Encomenda não encontrada.", "danger")
+        return redirect(url_for("listar_encomenda"))
+
+    execute_query(
+        "DELETE FROM encomendas WHERE id_encomenda = %s",
+        (id,)
+    )
+
+    flash("Encomenda removida com sucesso!", "success")
+    return redirect(url_for("listar_encomenda"))
 
 
 # ==============================================================================

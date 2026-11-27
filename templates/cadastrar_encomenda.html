@@ -23,23 +23,11 @@
                 Nome do cliente
             </label>
 
-            <select name="usuario_id"
-                    class="form-select"
-                    required>
-
-                <option value="">
-                    Selecione o cliente
-                </option>
-
-                {% for usuario in usuarios %}
-
-                    <option value="{{ usuario['id'] }}">
-                        {{ usuario['nome'] }}
-                    </option>
-
-                {% endfor %}
-
-            </select>
+            <input type="text"
+                   name="nome_cliente"
+                   class="form-control"
+                   placeholder="Digite o nome do cliente"
+                   required>
 
         </div>
 
@@ -92,3 +80,4 @@
 </div>
 
 {% endblock %}
+```

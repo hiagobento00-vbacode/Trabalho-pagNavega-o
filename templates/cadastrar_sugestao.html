@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Cadastrar Sugestão - O brownie Mania{% endblock %}
@@ -12,8 +13,9 @@
         Envie uma sugestão para a nossa loja.
     </p>
 
-
     <form method="POST">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <div class="mb-3">
 
@@ -21,26 +23,13 @@
                 Nome do cliente
             </label>
 
-            <select name="nome"
-                    class="form-select"
-                    required>
-
-                <option value="">
-                    Selecione o cliente
-                </option>
-
-                {% for usuario in usuarios %}
-
-                    <option value="{{ usuario['nome'] }}">
-                        {{ usuario['nome'] }}
-                    </option>
-
-                {% endfor %}
-
-            </select>
+            <input type="text"
+                   name="nome_cliente"
+                   class="form-control"
+                   placeholder="Digite o nome do cliente"
+                   required>
 
         </div>
-
 
         <div class="mb-3">
 
@@ -55,14 +44,12 @@
 
         </div>
 
-
         <button type="submit"
                 class="btn btn-brownie">
 
             Cadastrar sugestão
 
         </button>
-
 
         <a href="{{ url_for('listar_sugestao') }}"
            class="btn btn-outline-secondary">
@@ -76,3 +63,4 @@
 </div>
 
 {% endblock %}
+```

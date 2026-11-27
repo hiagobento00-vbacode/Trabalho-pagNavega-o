@@ -1,0 +1,54 @@
+
+{% extends "base.html" %}
+
+{% block title %}Editar Cliente - O brownie Mania{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+
+    <div>
+        <h2>Editar cliente</h2>
+        <p>Atualize os dados do cliente.</p>
+    </div>
+
+</div>
+
+<div class="form-card">
+
+    <form method="POST">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label">Nome</label>
+            <input type="text"
+                   name="nome"
+                   class="form-control"
+                   value="{{ usuario['nome'] }}"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">E-mail</label>
+            <input type="email"
+                   name="email"
+                   class="form-control"
+                   value="{{ usuario['email'] }}"
+                   required>
+        </div>
+
+        <button type="submit" class="btn btn-brownie">
+            Salvar alterações
+        </button>
+
+        <a href="{{ url_for('listagem') }}" class="btn btn-secondary">
+            Cancelar
+        </a>
+
+    </form>
+
+</div>
+
+{% endblock %}
+```

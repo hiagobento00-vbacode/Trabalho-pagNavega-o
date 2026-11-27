@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Encomendas - O brownie Mania{% endblock %}
@@ -40,6 +41,7 @@
                     <th>Nome do cliente</th>
                     <th>Produto</th>
                     <th>Data de entrega</th>
+                    <th>Ações</th>
 
                 </tr>
 
@@ -60,13 +62,42 @@
 
                     <td>{{ item["data_entrega"] }}</td>
 
+                    <td>
+
+                        <a href="{{ url_for('editar_encomenda', id=item['id']) }}"
+                           class="btn btn-sm btn-warning">
+
+                            Editar
+
+                        </a>
+
+                        <form method="POST"
+                              action="{{ url_for('remover_encomenda', id=item['id']) }}"
+                              style="display: inline;">
+
+                            <input type="hidden"
+                                   name="csrf_token"
+                                   value="{{ csrf_token() }}">
+
+                            <button type="submit"
+                                    class="btn btn-sm btn-danger"
+                                    onclick="return confirm('Tem certeza que deseja remover esta encomenda?')">
+
+                                Remover
+
+                            </button>
+
+                        </form>
+
+                    </td>
+
                 </tr>
 
                 {% else %}
 
                 <tr>
 
-                    <td colspan="4"
+                    <td colspan="5"
                         class="text-center">
 
                         Nenhuma encomenda cadastrada.
@@ -86,3 +117,4 @@
 </div>
 
 {% endblock %}
+```

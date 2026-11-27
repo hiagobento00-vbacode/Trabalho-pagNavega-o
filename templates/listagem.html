@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Clientes - O brownie Mania{% endblock %}
@@ -39,6 +40,7 @@
                     <th>ID</th>
                     <th>Nome</th>
                     <th>E-mail</th>
+                    <th>Ações</th>
 
                 </tr>
 
@@ -57,13 +59,42 @@
 
                     <td>{{ usuario["email"] }}</td>
 
+                    <td>
+
+                        <a href="{{ url_for('editar_usuario', id=usuario['id']) }}"
+                           class="btn btn-sm btn-warning">
+
+                            Editar
+
+                        </a>
+
+                        <form method="POST"
+                              action="{{ url_for('remover_usuario', id=usuario['id']) }}"
+                              style="display: inline;">
+
+                            <input type="hidden"
+                                   name="csrf_token"
+                                   value="{{ csrf_token() }}">
+
+                            <button type="submit"
+                                    class="btn btn-sm btn-danger"
+                                    onclick="return confirm('Tem certeza que deseja remover este cliente?')">
+
+                                Remover
+
+                            </button>
+
+                        </form>
+
+                    </td>
+
                 </tr>
 
                 {% else %}
 
                 <tr>
 
-                    <td colspan="3"
+                    <td colspan="4"
                         class="text-center">
 
                         Nenhum cliente cadastrado.
@@ -83,3 +114,4 @@
 </div>
 
 {% endblock %}
+```

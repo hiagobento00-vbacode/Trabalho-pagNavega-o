@@ -1,0 +1,66 @@
+
+{% extends "base.html" %}
+
+{% block title %}Editar Encomenda - O brownie Mania{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+
+    <div>
+        <h2>Editar encomenda</h2>
+        <p>Atualize os dados da encomenda.</p>
+    </div>
+
+</div>
+
+<div class="form-card">
+
+    <form method="POST">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label">Cliente</label>
+
+            <input type="text"
+                   name="nome_cliente"
+                   class="form-control"
+                   value="{{ encomenda['nome'] }}"
+                   placeholder="Digite o nome do cliente"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Produto</label>
+
+            <input type="text"
+                   name="produto"
+                   class="form-control"
+                   value="{{ encomenda['produto'] }}"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Data de entrega</label>
+
+            <input type="date"
+                   name="data_entrega"
+                   class="form-control"
+                   value="{{ encomenda['data_entrega'].strftime('%Y-%m-%d') if encomenda['data_entrega'] else '' }}"
+                   required>
+        </div>
+
+        <button type="submit" class="btn btn-brownie">
+            Salvar alterações
+        </button>
+
+        <a href="{{ url_for('listar_encomenda') }}" class="btn btn-secondary">
+            Cancelar
+        </a>
+
+    </form>
+
+</div>
+
+{% endblock %}

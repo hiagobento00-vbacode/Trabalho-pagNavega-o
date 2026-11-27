@@ -1,0 +1,64 @@
+
+{% extends "base.html" %}
+
+{% block title %}Editar Sugestão - O brownie Mania{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+
+    <div>
+        <h2>Editar sugestão</h2>
+        <p>Atualize os dados da sugestão.</p>
+    </div>
+
+</div>
+
+<div class="form-card">
+
+    <form method="POST">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+
+            <label class="form-label">
+                Nome do cliente
+            </label>
+
+            <input type="text"
+                   name="nome_cliente"
+                   class="form-control"
+                   value="{{ sugestao['nome'] }}"
+                   placeholder="Digite o nome do cliente"
+                   required>
+
+        </div>
+
+        <div class="mb-3">
+
+            <label class="form-label">
+                Sugestão
+            </label>
+
+            <textarea name="sugestao"
+                      class="form-control"
+                      rows="4"
+                      required>{{ sugestao['sugestao'] }}</textarea>
+
+        </div>
+
+        <button type="submit" class="btn btn-brownie">
+            Salvar alterações
+        </button>
+
+        <a href="{{ url_for('listar_sugestao') }}" class="btn btn-secondary">
+            Cancelar
+        </a>
+
+    </form>
+
+</div>
+
+{% endblock %}
+```
